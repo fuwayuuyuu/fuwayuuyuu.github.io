@@ -1,0 +1,108 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Hreflang Audit API",
+    "version": "1.0.0",
+    "description": "Audit the hreflang annotations of any public web page. Returns the hreflang list (from HTML <link> tags and HTTP Link headers), plus issues: missing x-default, missing self-referencing entry, duplicate hreflang, suspicious language codes, relative URLs, and optionally the HTTP status and return-link (reciprocal) status of each alternate page."
+  },
+  "servers": [
+    {
+      "url": "https://hreflang-audit-api.fuwayuuyuu.workers.dev",
+      "description": "Production"
+    }
+  ],
+  "paths": {
+    "/v1/audit": {
+      "get": {
+        "operationId": "auditUrl",
+        "summary": "Audit hreflang annotations of a URL",
+        "description": "Fetch a page, read its hreflang annotations (HTML link tags and HTTP Link header), and report the list plus detected issues. Optionally fetches the alternate pages to check HTTP status and reciprocal links.",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "description": "Absolute http/https URL of the page to audit.",
+            "schema": { "type": "string", "format": "uri" }
+          },
+          {
+            "name": "check_returns",
+            "in": "query",
+            "required": false,
+            "description": "Set 1 (default) to fetch each alternate page and check HTTP status and reciprocal hreflang links; 0 to skip.",
+            "schema": { "type": "string", "enum": ["0", "1"], "default": "1" }
+          },
+          {
+            "name": "max_returns",
+            "in": "query",
+            "required": false,
+            "description": "Maximum number of alternate pages to fetch when check_returns=1 (1-20).",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 20, "default": 5 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Audit result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": { "type": "string" },
+                    "page_status": { "type": "integer" },
+                    "final_url": { "type": "string" },
+                    "canonical": { "type": "string", "nullable": true },
+                    "hreflang_count": { "type": "integer" },
+                    "has_x_default": { "type": "boolean" },
+                    "has_self_reference": { "type": "boolean" },
+                    "returns_checked": { "type": "integer" },
+                    "issues": { "type": "array", "items": { "type": "string" } },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "hreflang": { "type": "string" },
+                          "href": { "type": "string" },
+                          "source": { "type": "string", "enum": ["html", "header"] },
+                          "self": { "type": "boolean" },
+                          "status": { "type": "integer", "nullable": true },
+                          "reciprocal": { "type": "boolean", "nullable": true }
+                        }
+                      }
+                    },
+                    "checked_at": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Missing or invalid url parameter" },
+          "502": { "description": "Failed to fetch the target page" }
+        }
+      }
+    },
+    "/v1/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Health check",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": { "type": "boolean" },
+                    "ts": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
